@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="ur" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>نور — AI + Arena</title>
+  <style>
+    body { font-family: "Segoe UI", Tahoma, Arial, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 20px; }
+    .container { max-width: 1000px; margin: 0 auto; background: #1e293b; border-radius: 12px; padding: 20px; }
+    .header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; border-bottom: 1px solid #334155; padding-bottom: 14px; margin-bottom: 16px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    select, button, textarea { font-family: inherit; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; padding: 8px 12px; }
+    button { background: #2563eb; border: none; cursor: pointer; font-weight: 600; }
+    button:hover { background: #1d4ed8; }
+    button.file-btn { background: #d97706; }
+    button.arena-btn { background: #dc2626 !important; font-size: 16px; }
+    button.arena-btn.active { background: #16a34a !important; }
+    .chat-box { height: 400px; overflow-y: auto; background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 16px; margin-bottom: 14px; }
+    .msg { margin-bottom: 12px; padding: 10px 14px; border-radius: 10px; white-space: pre-wrap; line-height: 1.7; direction: auto; unicode-bidi: plaintext; text-align: start; }
+    .user-msg { background: #1d4ed8; margin-left: 15%; }
+    .bot-msg { background: #334155; margin-right: 15%; }
+    .error-msg { background: #7f1d1d; color: #fecaca; border: 1px solid #ef4444; }
+    .arena-box { display: none; background: #7f1d1d; border: 1px solid #ef4444; border-radius: 10px; padding: 14px; margin-bottom: 14px; }
+    .arena-box.show { display: block; }
+    .arena-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+    .arena-card { background: #0f172a; border: 1px solid #475569; border-radius: 10px; padding: 12px; margin-bottom: 10px; white-space: pre-wrap; line-height: 1.7; }
+    .verdict-card { background: #14532d; border: 1px solid #22c55e; border-radius: 10px; padding: 12px; white-space: pre-wrap; line-height: 1.7; font-weight: 600; }
+    .input-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    textarea { flex: 1; min-width: 220px; height: 65px; resize: none; }
+    .status { font-size: 13px; color: #94a3b8; margin-top: 8px; }
+    .mic-btn { width: 52px; height: 52px; border-radius: 50% !important; background: #0d9488 !important; font-size: 22px; }
+    .mic-btn.recording { background: #dc2626 !important; animation: pulse 1s infinite; }
+    @keyframes pulse { 0%{transform:scale(1)} 50%{transform:scale(1.1)} 100%{transform:scale(1)} }
+    .rec-box { display: none; background: #7f1d1d; padding: 8px 14px; border-radius: 20px; font-size: 14px; align-items: center; gap: 8px; }
+    .rec-box.show { display: flex; }
+    .rec-dot { width: 10px; height: 10px; background: #fff; border-radius: 50%; animation: pulse 0.8s infinite; }
+    #previewBox { display: none; margin-bottom: 12px; background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 10px; align-items: center; gap: 12px; }
+    #previewBox.show { display: flex; }
+    #previewBox img, #previewBox video { max-width: 120px; max-height: 90px; border-radius: 8px; object-fit: cover; }
+    .remove-file { background: #b91c1c !important; padding: 4px 10px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h2>نور AI — 8 Models + Arena</h2>
+      <div class="controls">
+        <label>کمپنی:</label>
+        <select id="providerSelect" onchange="updateModels()">
+          <option value="gemini">Gemini</option>
+          <option value="openrouter">OpenRouter</option>
+          <option value="deepseek">DeepSeek</option>
+          <option value="groq">Groq</option>
+          <option value="mistral">Mistral</option>
+          <option value="cohere">Cohere</option>
+          <option value="cloudflare">Cloudflare</option>
+          <option value="nvidia">NVIDIA</option>
+        </select>
+        <label>ماڈل:</label>
+        <select id="modelSelect"></select>
+        <label><input type="checkbox" id="voiceToggle" checked /> آواز</label>
+        <button type="button" onclick="stopCurrentAudio()" style="background:#b91c1c">آواز روکیں</button>
+      </div>
+    </div>
+
+    <div style="margin-bottom:14px; display:flex; gap:10px; flex-wrap:wrap;">
+      <button type="button" id="arenaToggleBtn" class="arena-btn" onclick="toggleArena()">⚔️ Arena Mode - ON کرو - 2 ماڈل لڑاؤ</button>
+      <span id="arenaStatus" style="font-size:13px; color:#fca5a5; align-self:center;">Arena ابھی بند ہے - عام چیٹ چل رہی ہے</span>
+    </div>
+
+    <div id="arenaBox" class="arena-box">
+      <b>⚔️ Arena - 2 ماڈل چنیں، دونوں لڑیں گے:</b>
+      <div class="arena-row" style="margin-top:10px;">
+        <label>پہلا جنگجو:</label>
+        <select id="arenaP1" onchange="updateArenaModels('arenaP1','arenaM1')"></select>
+        <select id="arenaM1"></select>
+      </div>
+      <div class="arena-row">
+        <label>دوسرا جنگجو:</label>
+        <select id="arenaP2" onchange="updateArenaModels('arenaP2','arenaM2')"></select>
+        <select id="arenaM2"></select>
+      </div>
+      <div style="font-size:13px; color:#fecaca;">نیچے سوال لکھ کر بھیجیں دبائیں، دونوں کا جواب ایک ساتھ آئے گا اور نور جج بن کر فیصلہ کرے گا۔</div>
+    </div>
+
+    <div id="chatBox" class="chat-box">
+      <div class="msg bot-msg">السلام علیکم! میں نور ہوں۔ عام چیٹ کے لیے نیچے لکھیں۔ لڑائی کے لیے اوپر والا سرخ ⚔️ Arena بٹن دبائیں۔</div>
+    </div>
+    <div id="previewBox">
+      <img id="previewImg" style="display:none" />
+      <video id="previewVideo" controls style="display:none"></video>
+      <div id="previewFileInfo"></div>
+      <button class="remove-file" onclick="clearFile()">✕ ہٹائیں</button>
+    </div>
+    <div class="input-row">
+      <textarea id="promptInput" dir="auto" placeholder="یہاں اپنا پیغام لکھیں... Arena میں ہو تو سوال لکھیں، دونوں لڑیں گے"></textarea>
+      <input type="file" id="mediaInput" accept="image/*,application/pdf,video/*" style="display:none;" onchange="handleFileSelect()" />
+      <button type="button" class="file-btn" onclick="document.getElementById('mediaInput').click()">تصویر / PDF / ویڈیو</button>
+      <button type="button" onclick="sendMessage()">بھیجیں</button>
+      <button type="button" id="micBtn" class="mic-btn" onclick="toggleMic()">🎤</button>
+      <div id="recBox" class="rec-box"><span class="rec-dot"></span><span id="recTimer">00:00</span><span>ریکارڈ ہو رہا ہے...</span></div>
+    </div>
+    <div id="fileInfo" class="status">کوئی فائل منتخب نہیں</div>
+    <div id="statusText" class="status">تیار ہے</div>
+  </div>
+  <script>
+    const MODELS = {{ models_by_provider | tojson }};
+    const chatBox = document.getElementById("chatBox");
+    const promptInput = document.getElementById("promptInput");
+    const providerSelect = document.getElementById("providerSelect");
+    const modelSelect = document.getElementById("modelSelect");
+    const voiceToggle = document.getElementById("voiceToggle");
+    const mediaInput = document.getElementById("mediaInput");
+    const fileInfo = document.getElementById("fileInfo");
+    const statusText = document.getElementById("statusText");
+    const micBtn = document.getElementById("micBtn");
+    const recBox = document.getElementById("recBox");
+    const recTimer = document.getElementById("recTimer");
+    let currentAudio = null, recognition = null, isRecording = false, recInterval = null, recStartTime = null;
+    let arenaOn = false;
+
+    function updateModels() {
+      const prov = providerSelect.value;
+      const list = MODELS[prov] || [];
+      modelSelect.innerHTML = "";
+      list.forEach(m => { const o = document.createElement("option"); o.value = m; o.textContent = m; modelSelect.appendChild(o); });
+    }
+    updateModels();
+    providerSelect.value = "{{ default_provider }}";
+    updateModels();
+
+    function fillProviderSelect(sel) {
+      sel.innerHTML = "";
+      Object.keys(MODELS).forEach(k => { const o = document.createElement("option"); o.value = k; o.textContent = k; sel.appendChild(o); });
+    }
+    function updateArenaModels(pId, mId) {
+      const pSel = document.getElementById(pId); const mSel = document.getElementById(mId);
+      const list = MODELS[pSel.value] || [];
+      mSel.innerHTML = "";
+      list.forEach(m => { const o = document.createElement("option"); o.value = m; o.textContent = m; mSel.appendChild(o); });
+    }
+    fillProviderSelect(document.getElementById("arenaP1"));
+    fillProviderSelect(document.getElementById("arenaP2"));
+    document.getElementById("arenaP1").value = "gemini";
+    document.getElementById("arenaP2").value = "deepseek";
+    updateArenaModels("arenaP1","arenaM1");
+    updateArenaModels("arenaP2","arenaM2");
+
+    function toggleArena() {
+      arenaOn = !arenaOn;
+      const box = document.getElementById("arenaBox");
+      const btn = document.getElementById("arenaToggleBtn");
+      const st = document.getElementById("arenaStatus");
+      if (arenaOn) { box.classList.add("show"); btn.classList.add("active"); btn.textContent = "✅ Arena Mode ON ہے - بند کرنے کے لیے دبائیں"; st.textContent = "Arena ON ہے - اب سوال بھیجیں گے تو 2 ماڈل لڑیں گے"; st.style.color = "#86efac"; }
+      else { box.classList.remove("show"); btn.classList.remove("active"); btn.textContent = "⚔️ Arena Mode - ON کرو - 2 ماڈل لڑاؤ"; st.textContent = "Arena ابھی بند ہے - عام چیٹ چل رہی ہے"; st.style.color = "#fca5a5"; }
+    }
+    function stopCurrentAudio() { if (currentAudio) { currentAudio.pause(); currentAudio = null; } statusText.textContent = "تیار ہے"; }
+    function handleFileSelect() {
+      const file = mediaInput.files && mediaInput.files[0];
+      const previewBox = document.getElementById("previewBox");
+      const previewImg = document.getElementById("previewImg");
+      const previewVideo = document.getElementById("previewVideo");
+      const previewFileInfo = document.getElementById("previewFileInfo");
+      if (!file) { previewBox.classList.remove("show"); return; }
+      const sizeMB = (file.size / (1024*1024)).toFixed(2);
+      previewFileInfo.textContent = `${file.name} (${sizeMB} MB) - تیار ہے`;
+      fileInfo.textContent = `منتخب فائل: ${file.name} (${sizeMB} MB)`;
+      previewImg.style.display = "none"; previewVideo.style.display = "none";
+      const url = URL.createObjectURL(file);
+      if (file.type.startsWith("image/")) { previewImg.src = url; previewImg.style.display = "block"; }
+      else if (file.type.startsWith("video/")) { previewVideo.src = url; previewVideo.style.display = "block"; }
+      else { previewFileInfo.textContent = `📄 ${file.name} (${sizeMB} MB) - PDF تیار ہے`; }
+      previewBox.classList.add("show");
+    }
+    function clearFile() { mediaInput.value = ""; document.getElementById("previewBox").classList.remove("show"); fileInfo.textContent = "کوئی فائل منتخب نہیں"; }
+    function formatTime(sec) { const m = String(Math.floor(sec/60)).padStart(2,"0"); const s = String(sec%60).padStart(2,"0"); return `${m}:${s}`; }
+    function toggleMic() { if (isRecording) stopMic(); else startMic(); }
+    function startMic() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) { addMessage("تمہارا براؤزر وائس نہیں سنتا، Chrome استعمال کرو۔", "error-msg"); return; }
+      recognition = new SR(); recognition.lang = "ur-PK"; recognition.continuous = true; recognition.interimResults = true;
+      isRecording = true; micBtn.classList.add("recording"); micBtn.textContent = "⏹️"; recBox.classList.add("show");
+      recStartTime = Date.now(); recInterval = setInterval(()=>{ recTimer.textContent = formatTime(Math.floor((Date.now()-recStartTime)/1000)); }, 1000);
+      statusText.textContent = "مائیک سن رہا ہے...";
+      let base = promptInput.value;
+      recognition.onresult = (e) => { let t=""; for(let i=0;i<e.results.length;i++){ t+=e.results[i][0].transcript; } promptInput.value = base + " " + t; };
+      recognition.onerror = (e) => { addMessage("مائیک میں مسئلہ: " + e.error, "error-msg"); stopMic(); };
+      recognition.start();
+    }
+    function stopMic() { if (recognition) recognition.stop(); isRecording = false; micBtn.classList.remove("recording"); micBtn.textContent = "🎤"; recBox.classList.remove("show"); clearInterval(recInterval); recTimer.textContent = "00:00"; statusText.textContent = "ریکارڈنگ مکمل"; }
+    async function speakReply(text) {
+      if (!voiceToggle.checked || !text) return; stopCurrentAudio(); statusText.textContent = "آواز تیار ہو رہی ہے...";
+      try {
+        const res = await fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: text, voice: "ur-PK-UzmaNeural" }) });
+        const data = await res.json();
+        if (data.ok && data.audio_base64) { const audio = new Audio("data:" + (data.mime || "audio/mpeg") + ";base64," + data.audio_base64); currentAudio = audio; statusText.textContent = `آواز چل رہی ہے (${data.engine})...`; audio.onended = () => { currentAudio = null; statusText.textContent = "تیار ہے"; }; await audio.play(); return; }
+        statusText.textContent = "آواز نہیں بن سکی: " + (data.error || "");
+      } catch (err) { statusText.textContent = "آواز میں مسئلہ: " + err; }
+    }
+    function addMessage(text, type = "bot-msg") { const div = document.createElement("div"); div.className = `msg ${type}`; div.textContent = text; chatBox.appendChild(div); chatBox.scrollTop = chatBox.scrollHeight; }
+    function addArenaResult(data) {
+      const wrap = document.createElement("div");
+      wrap.innerHTML = `<div style="font-weight:700; margin-bottom:8px;">⚔️ ARENA RESULT</div>
+      <div class="arena-card"><b>🥊 جنگجو 1 - ${data.p1}</b><br><br>${data.answer1}</div>
+      <div class="arena-card"><b>🥊 جنگجو 2 - ${data.p2}</b><br><br>${data.answer2}</div>
+      <div class="verdict-card">🏆 جج کا فیصلہ:<br><br>${data.verdict}</div>`;
+      chatBox.appendChild(wrap); chatBox.scrollTop = chatBox.scrollHeight;
+    }
+    async function sendMessage() {
+      const message = promptInput.value.trim();
+      const selectedFile = mediaInput.files && mediaInput.files[0];
+      if (!message && !selectedFile) return;
+      if (arenaOn && !selectedFile) {
+        addMessage(message + "\n[⚔️ Arena Mode]", "user-msg"); promptInput.value = "";
+        statusText.textContent = "Arena - دونوں ماڈل لڑ رہے ہیں، تھوڑا انتظار کریں...";
+        try {
+          const res = await fetch("/api/arena", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: message, provider1: document.getElementById("arenaP1").value, model1: document.getElementById("arenaM1").value, provider2: document.getElementById("arenaP2").value, model2: document.getElementById("arenaM2").value }) });
+          const data = await res.json();
+          if (!data.ok) { addMessage(data.error || "ایرر آیا۔", "error-msg"); return; }
+          addArenaResult(data); statusText.textContent = "Arena مکمل - فیصلہ آ گیا"; await speakReply(data.verdict);
+        } catch (err) { addMessage("Arena میں مسئلہ: " + err, "error-msg"); }
+        return;
+      }
+      const displayText = selectedFile ? `${message ? message + "\n" : ""}[فائل: ${selectedFile.name}]` : message;
+      addMessage(displayText, "user-msg"); promptInput.value = "";
+      statusText.textContent = selectedFile ? "فائل اپ لوڈ ہو رہی ہے..." : "جواب تیار ہو رہا ہے...";
+      try {
+        let res;
+        if (selectedFile) {
+          const formData = new FormData(); formData.append("message", message); formData.append("provider", providerSelect.value); formData.append("model", modelSelect.value); formData.append("file", selectedFile);
+          res = await fetch("/api/chat", { method: "POST", body: formData });
+        } else {
+          res = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: message, provider: providerSelect.value, model: modelSelect.value }) });
+        }
+        mediaInput.value = ""; document.getElementById("previewBox").classList.remove("show"); fileInfo.textContent = "کوئی فائل منتخب نہیں";
+        const data = await res.json();
+        if (!data.ok) { addMessage(data.error || "ایرر آیا۔", "error-msg"); statusText.textContent = "ایرر آیا"; return; }
+        addMessage(data.reply, "bot-msg"); statusText.textContent = `جواب مکمل (${data.provider} - ${data.model})`; await speakReply(data.reply);
+      } catch (err) { addMessage("سرور سے رابطہ نہیں ہو سکا: " + err, "error-msg"); }
+    }
+    promptInput.addEventListener("keydown", function(e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } });
+  </script>
+</body>
+</html>
